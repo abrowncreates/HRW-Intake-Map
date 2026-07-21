@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HomeRoots Intake Radius Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root{
+    --bg:#EEF3F1;
+    --surface:#FFFFFF;
+    --ink:#1B3A3A;
+    --ink-soft:#5B6B68;
+    --line:#DCE5E2;
+    --good:#3F7D6B;
+    --good-bg:#E4F0EB;
+    --warn:#B8503D;
+    --warn-bg:#F7E7E3;
+    --accent:#2C6E63;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:'Inter',sans-serif;
+    padding:28px 20px 60px;
+  }
+  .wrap{max-width:1080px;margin:0 auto;}
+  header{margin-bottom:24px;}
+  .eyebrow{
+    font-family:'Space Grotesk',sans-serif; font-size:12px; letter-spacing:.14em;
+    text-transform:uppercase; color:var(--accent); font-weight:600; margin-bottom:6px;
+  }
+  h1{
+    font-family:'Space Grotesk',sans-serif; font-size:28px; font-weight:700; margin:0 0 6px;
+    letter-spacing:-0.01em;
+  }
+  .sub{color:var(--ink-soft); font-size:14.5px; max-width:640px; line-height:1.5;}
+
+  .grid{display:grid; grid-template-columns: 1.15fr 0.85fr; gap:18px; margin-top:22px;}
+  @media (max-width: 860px){ .grid{grid-template-columns:1fr;} }
+
+  .card{
+    background:var(--surface); border:1px solid var(--line); border-radius:14px;
+    padding:20px 22px;
+  }
+  .card h2{
+    font-family:'Space Grotesk',sans-serif; font-size:15px; margin:0 0 14px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .card h2 .num{
+    font-size:11px; background:var(--ink); color:#fff; width:20px; height:20px;
+    border-radius:50%; display:inline-flex; align-items:center; justify-content:center;
+    font-family:'Inter',sans-serif; font-weight:700;
+  }
+
+  .lookup-row{display:flex; gap:10px; flex-wrap:wrap;}
+  input[type=text], input[type=number]{
+    font-family:'Inter',sans-serif; font-size:15px; padding:10px 12px;
+    border:1px solid var(--line); border-radius:9px; background:#FBFCFB; color:var(--ink);
+    width:100%;
+  }
+  input:focus{outline:2px solid var(--accent); outline-offset:1px;}
+  .lookup-row input[type=text]{flex:1; min-width:160px;}
+  button{
+    font-family:'Inter',sans-serif; font-weight:600; font-size:14px;
+    background:var(--ink); color:#fff; border:none; border-radius:9px;
+    padding:10px 18px; cursor:pointer; transition:opacity .15s;
+  }
+  button:hover{opacity:.88;}
+  button.secondary{background:#fff; color:var(--ink); border:1px solid var(--line);}
+  button.warn{background:var(--warn);}
+  button:disabled{opacity:.5; cursor:not-allowed;}
+
+  .status-line{font-size:13px; color:var(--ink-soft); margin-top:10px; min-height:16px;}
+
+  .verdict{
+    margin-top:16px; border-radius:12px; padding:14px 16px;
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+  }
+  .verdict.good{background:var(--good-bg); color:var(--good);}
+  .verdict.bad{background:var(--warn-bg); color:var(--warn);}
+  .verdict .label{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:15px;}
+  .verdict .detail{font-size:12.5px; opacity:.85; font-weight:500;}
+
+  table{width:100%; border-collapse:collapse; margin-top:14px; font-size:13.5px;}
+  th{
+    text-align:left; font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:11px;
+    text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);
+    padding:6px 8px; border-bottom:1px solid var(--line);
+  }
+  td{padding:8px; border-bottom:1px solid var(--line); vertical-align:middle;}
+  tr:last-child td{border-bottom:none;}
+  .name-cell{font-weight:600;}
+  .badge{
+    font-size:11px; font-weight:700; padding:3px 8px; border-radius:20px; display:inline-block;
+  }
+  .badge.ok{background:var(--good-bg); color:var(--good);}
+  .badge.no{background:var(--warn-bg); color:var(--warn);}
+  .bar-track{
+    width:100%; height:7px; background:#EAEFED; border-radius:5px; overflow:hidden; margin-top:4px;
+  }
+  .bar-fill{height:100%; border-radius:5px; background:var(--good);}
+  .bar-fill.over{background:var(--warn);}
+  .miles-txt{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:14px;}
+
+  #map{height:280px; border-radius:12px; margin-top:14px; border:1px solid var(--line);}
+
+  .roster-item{
+    display:flex; gap:8px; align-items:center; margin-bottom:8px;
+  }
+  .roster-item input{padding:8px 10px; font-size:13.5px;}
+  .roster-item input.zip{width:90px; flex:none;}
+  .roster-item button{padding:6px 10px; font-size:12px;}
+
+  .settings-row{display:flex; gap:10px; align-items:center; margin-bottom:10px;}
+  .settings-row label{font-size:13px; color:var(--ink-soft); width:170px; flex:none;}
+
+  .outlier-row{display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:13.5px;}
+  .outlier-row:last-child{border-bottom:none;}
+  .outlier-row .meta{color:var(--ink-soft); font-size:12px;}
+
+  .empty{color:var(--ink-soft); font-size:13px; font-style:italic; padding:8px 0;}
+
+  details{margin-top:22px;}
+  summary{cursor:pointer; font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:14px; color:var(--accent);}
+
+  .footnote{font-size:11.5px; color:var(--ink-soft); margin-top:10px; line-height:1.5;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">HomeRoots Wellness · Intake Ops</div>
+    <h1>Intake Radius Board</h1>
+    <div class="sub">Enter a prospective client's zip code to see which QMHPs fall inside the drive-time radius, who the best geographic fit is, and whether the referral is worth taking.</div>
+    <div id="storageBanner"></div>
+  </header>
+
+  <div class="grid">
+    <!-- LEFT: lookup + results -->
+    <div>
+      <div class="card">
+        <h2><span class="num">1</span>Check a client zip code</h2>
+        <div class="lookup-row">
+          <input type="text" id="clientZip" placeholder="Client zip code, e.g. 76140" maxlength="5" inputmode="numeric">
+          <button id="checkBtn">Check distances</button>
+        </div>
+        <div class="status-line" id="statusLine"></div>
+        <div id="verdictBox"></div>
+        <table id="resultsTable" style="display:none;">
+          <thead>
+            <tr><th>QMHP</th><th>From home zip</th><th>From office</th><th>Status</th></tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+        <div id="outlierPrompt"></div>
+      </div>
+
+      <div class="card" style="margin-top:18px;">
+        <h2><span class="num">2</span>Coverage map</h2>
+        <div id="map"></div>
+        <div class="footnote">Green pins: QMHP home zips. Teal pin: HomeRoots office (76104). Shaded circles show each pin's ~30-minute radius. Red pin (if shown): last client zip checked.</div>
+      </div>
+    </div>
+
+    <!-- RIGHT: roster, settings, outliers -->
+    <div>
+      <div class="card">
+        <h2><span class="num">3</span>QMHP roster</h2>
+        <div id="rosterList"></div>
+        <button class="secondary" id="addStaffBtn" style="margin-top:6px;">+ Add QMHP</button>
+        <button id="saveRosterBtn" style="margin-left:8px;">Save roster</button>
+        <div class="status-line" id="rosterStatus"></div>
+      </div>
+
+      <div class="card" style="margin-top:18px;">
+        <h2><span class="num">4</span>Settings</h2>
+        <div class="settings-row">
+          <label for="officeZip">Office zip code</label>
+          <input type="text" id="officeZip" maxlength="5" style="width:100px;">
+        </div>
+        <div class="settings-row">
+          <label for="threshold">Radius (miles) for ~30 min</label>
+          <input type="number" id="threshold" min="1" max="60" style="width:100px;">
+        </div>
+        <button id="saveSettingsBtn">Save settings</button>
+        <div class="status-line" id="settingsStatus"></div>
+        <div class="footnote">This tool uses straight-line (as-the-crow-flies) distance as a proxy for drive time, since it can't call a live traffic/routing service. 20 miles is a reasonable default for ~30 minutes on Fort Worth/Dallas-area roads. For any client near the edge of the radius, double check actual drive time in Google/Apple Maps before deciding.</div>
+      </div>
+
+      <div class="card" style="margin-top:18px;">
+        <h2><span class="num">5</span>Outlier zip codes (don't take)</h2>
+        <div id="outlierList"></div>
+        <div class="lookup-row" style="margin-top:10px;">
+          <input type="text" id="manualOutlierZip" placeholder="Add a zip manually" maxlength="5" style="max-width:140px;">
+          <button class="secondary" id="addManualOutlierBtn">Add to list</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <details>
+    <summary>How the eligibility check works</summary>
+    <div class="footnote" style="margin-top:8px;">
+      For each QMHP, the tool calculates the straight-line distance from their home zip to the client's zip, and separately the distance from the HomeRoots office zip to the client's zip. A QMHP is marked eligible if <strong>either</strong> of those distances is within the radius setting — since some visits may originate from a staff member's home and others from the office. The "best fit" recommendation picks the eligible QMHP with the shortest home-zip distance. If no QMHP and the office both fall outside the radius, the client zip is flagged as an outlier and you can log it to the list on the right with one click.
+    </div>
+  </details>
+</div>
+
+<script>
+const DEFAULT_ROSTER = [
+  {name:"KeyR", zip:"76028"},
+  {name:"Teena", zip:"75115"},
+  {name:"Tomica", zip:"76015"},
+  {name:"Lu", zip:"76013"},
+  {name:"Maddie", zip:"76036"},
+  {name:"Andrea", zip:"76135"},
+  {name:"Aria", zip:"76009"},
+];
+const DEFAULT_OFFICE_ZIP = "76104";
+const DEFAULT_THRESHOLD = 20;
+
+// Emergency fallback coordinates in case the live zip API is unreachable.
+// Approximate centroids for the Fort Worth / Dallas metro zips used at setup.
+const FALLBACK_COORDS = {
+  "76123": {lat:32.5885, lon:-97.3466, place:"Fort Worth, TX"},
+  "76028": {lat:32.4736, lon:-97.3269, place:"Burleson, TX"},
+  "75115": {lat:32.5896, lon:-96.8686, place:"DeSoto, TX"},
+  "76015": {lat:32.6803, lon:-97.1128, place:"Arlington, TX"},
+  "76013": {lat:32.7285, lon:-97.1246, place:"Arlington, TX"},
+  "76036": {lat:32.6296, lon:-97.2864, place:"Everman, TX"},
+  "76135": {lat:32.8151, lon:-97.4613, place:"Fort Worth, TX"},
+  "76009": {lat:32.4185, lon:-97.2141, place:"Alvarado, TX"},
+  "76104": {lat:32.7325, lon:-97.3103, place:"Fort Worth, TX"},
+};
+
+let roster = null;
+let officeZip = DEFAULT_OFFICE_ZIP;
+let threshold = DEFAULT_THRESHOLD;
+let outliers = [];
+let coordCache = {};
+let map, mapLayer;
+let lastClientMarker = null;
+
+function milesBetween(lat1, lon1, lat2, lon2){
+  const R = 3958.8;
+  const toRad = d => d * Math.PI/180;
+  const dLat = toRad(lat2-lat1), dLon = toRad(lon2-lon1);
+  const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1))*Math.cos(toRad(lat2))*Math.sin(dLon/2)**2;
+  return R * 2 * Math.asin(Math.sqrt(a));
+}
+
+async function geocodeZip(zip){
+  if(coordCache[zip]) return coordCache[zip];
+  try{
+    const res = await fetch(`https://api.zippopotam.us/us/${zip}`);
+    if(!res.ok) throw new Error("not found");
+    const data = await res.json();
+    const p = data.places[0];
+    const coord = {lat:parseFloat(p.latitude), lon:parseFloat(p.longitude), place:`${p["place name"]}, ${p["state abbreviation"]}`};
+    coordCache[zip] = coord;
+    saveCoordCache();
+    return coord;
+  }catch(e){
+    if(FALLBACK_COORDS[zip]){
+      coordCache[zip] = FALLBACK_COORDS[zip];
+      return FALLBACK_COORDS[zip];
+    }
+    throw e;
+  }
+}
+
+// Talks to the Netlify Function at /api/storage, which persists data in
+// Netlify Blobs. Mirrors the shape of the old window.storage API so the
+// rest of the app didn't need to change.
+const storage = {
+  async get(key){
+    const res = await fetch(`/api/storage?key=${encodeURIComponent(key)}`);
+    if(!res.ok) throw new Error(`get failed (${res.status})`);
+    const data = await res.json();
+    return data.value !== null && data.value !== undefined ? {key, value:data.value} : null;
+  },
+  async set(key, value){
+    const res = await fetch(`/api/storage?key=${encodeURIComponent(key)}`, {
+      method:'PUT',
+      body: value
+    });
+    if(!res.ok) throw new Error(`set failed (${res.status})`);
+    return {key, value};
+  },
+  async delete(key){
+    const res = await fetch(`/api/storage?key=${encodeURIComponent(key)}`, {method:'DELETE'});
+    if(!res.ok) throw new Error(`delete failed (${res.status})`);
+    return {key, deleted:true};
+  }
+};
+
+async function checkStorageAvailability(){
+  const banner = document.getElementById('storageBanner');
+  try{
+    const testKey = '_diagnostic_check';
+    await storage.set(testKey, 'ok');
+    await storage.delete(testKey);
+  }catch(e){
+    console.error('Storage diagnostic failed:', e);
+    banner.innerHTML = `<div class="verdict bad" style="margin-top:10px;"><div><div class="label">Saving isn't working</div><div class="detail">Couldn't reach the storage function (${e && e.message ? e.message : 'unknown error'}). Make sure the site deployed its Netlify Function and that Blobs is enabled for this site. Added QMHPs and settings will still work for this session, they just won't persist after a refresh.</div></div></div>`;
+  }
+}
+
+async function loadState(){
+  try{
+    const r = await storage.get('staff-roster');
+    roster = r ? JSON.parse(r.value) : DEFAULT_ROSTER.slice();
+  }catch(e){ roster = DEFAULT_ROSTER.slice(); }
+
+  try{
+    const s = await storage.get('settings');
+    if(s){ const parsed = JSON.parse(s.value); officeZip = parsed.officeZip || DEFAULT_OFFICE_ZIP; threshold = parsed.thresholdMiles || DEFAULT_THRESHOLD; }
+  }catch(e){}
+
+  try{
+    const o = await storage.get('outlier-log');
+    outliers = o ? JSON.parse(o.value) : [];
+  }catch(e){ outliers = []; }
+
+  try{
+    const c = await storage.get('coord-cache');
+    coordCache = c ? JSON.parse(c.value) : {};
+  }catch(e){ coordCache = {}; }
+
+  document.getElementById('officeZip').value = officeZip;
+  document.getElementById('threshold').value = threshold;
+  renderRoster();
+  renderOutliers();
+  await checkStorageAvailability();
+  try{
+    await initMap();
+  }catch(e){
+    console.error('Map failed to load:', e);
+    document.getElementById('map').outerHTML = '<div class="footnote">Map could not load (network to the map tile service may be blocked). Everything else on this page still works.</div>';
+  }
+}
+
+async function saveRoster(){
+  try{
+    await storage.set('staff-roster', JSON.stringify(roster));
+    document.getElementById('rosterStatus').textContent = "Roster saved — visible to your whole intake team.";
+  }catch(e){
+    console.error('Save roster failed:', e);
+    document.getElementById('rosterStatus').textContent = `Couldn't save roster (${e && e.message ? e.message : 'unknown error'}). Your changes still apply for this session.`;
+  }
+}
+async function saveSettings(){
+  try{
+    await storage.set('settings', JSON.stringify({officeZip, thresholdMiles:threshold}));
+    document.getElementById('settingsStatus').textContent = "Settings saved for your team.";
+  }catch(e){
+    console.error('Save settings failed:', e);
+    document.getElementById('settingsStatus').textContent = `Couldn't save settings (${e && e.message ? e.message : 'unknown error'}). Your changes still apply for this session.`;
+  }
+}
+async function saveOutliers(){
+  try{ await storage.set('outlier-log', JSON.stringify(outliers)); }catch(e){}
+}
+async function saveCoordCache(){
+  try{ await storage.set('coord-cache', JSON.stringify(coordCache)); }catch(e){}
+}
+
+function renderRoster(){
+  const list = document.getElementById('rosterList');
+  list.innerHTML = '';
+  roster.forEach((s, i) => {
+    const row = document.createElement('div');
+    row.className = 'roster-item';
+    row.innerHTML = `
+      <input type="text" value="${s.name}" data-idx="${i}" data-field="name" placeholder="Name">
+      <input type="text" class="zip" value="${s.zip}" data-idx="${i}" data-field="zip" placeholder="Zip" maxlength="5">
+      <button class="secondary remove-staff" data-idx="${i}">Remove</button>
+    `;
+    list.appendChild(row);
+  });
+  list.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const idx = +e.target.dataset.idx, field = e.target.dataset.field;
+      roster[idx][field] = e.target.value.trim();
+    });
+  });
+  list.querySelectorAll('.remove-staff').forEach(btn => {
+    btn.addEventListener('click', e => {
+      roster.splice(+e.target.dataset.idx, 1);
+      renderRoster();
+    });
+  });
+}
+
+function renderOutliers(){
+  const box = document.getElementById('outlierList');
+  if(outliers.length === 0){
+    box.innerHTML = '<div class="empty">No outlier zip codes logged yet.</div>';
+    return;
+  }
+  box.innerHTML = '';
+  outliers.slice().reverse().forEach(o => {
+    const row = document.createElement('div');
+    row.className = 'outlier-row';
+    row.innerHTML = `
+      <div>
+        <div><strong>${o.zip}</strong>${o.place ? ' · ' + o.place : ''}</div>
+        <div class="meta">Closest option was ${o.minDistance.toFixed(1)} mi away · logged ${o.date}</div>
+      </div>
+      <button class="secondary remove-outlier" data-zip="${o.zip}">Remove</button>
+    `;
+    box.appendChild(row);
+  });
+  box.querySelectorAll('.remove-outlier').forEach(btn => {
+    btn.addEventListener('click', e => {
+      outliers = outliers.filter(o => o.zip !== e.target.dataset.zip);
+      renderOutliers();
+      saveOutliers();
+    });
+  });
+}
+
+async function initMap(){
+  map = L.map('map', {scrollWheelZoom:false}).setView([32.65, -97.2], 9.3);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution:'&copy; OpenStreetMap contributors', maxZoom:14
+  }).addTo(map);
+  await drawStaticPins();
+}
+
+async function drawStaticPins(){
+  if(mapLayer) map.removeLayer(mapLayer);
+  mapLayer = L.layerGroup().addTo(map);
+  const radiusMeters = threshold * 1609.34;
+
+  try{
+    const officeCoord = await geocodeZip(officeZip);
+    L.circleMarker([officeCoord.lat, officeCoord.lon], {radius:7, color:'#2C6E63', fillColor:'#2C6E63', fillOpacity:1})
+      .bindTooltip('HomeRoots Office').addTo(mapLayer);
+    L.circle([officeCoord.lat, officeCoord.lon], {radius:radiusMeters, color:'#2C6E63', weight:1, fillOpacity:0.04}).addTo(mapLayer);
+  }catch(e){}
+
+  for(const s of roster){
+    if(!s.zip) continue;
+    try{
+      const c = await geocodeZip(s.zip);
+      L.circleMarker([c.lat, c.lon], {radius:6, color:'#3F7D6B', fillColor:'#3F7D6B', fillOpacity:0.9})
+        .bindTooltip(`${s.name} (${s.zip})`).addTo(mapLayer);
+      L.circle([c.lat, c.lon], {radius:radiusMeters, color:'#3F7D6B', weight:1, fillOpacity:0.03}).addTo(mapLayer);
+    }catch(e){}
+  }
+}
+
+async function checkClientZip(){
+  const zip = document.getElementById('clientZip').value.trim();
+  const statusLine = document.getElementById('statusLine');
+  const verdictBox = document.getElementById('verdictBox');
+  const table = document.getElementById('resultsTable');
+  const tbody = document.getElementById('resultsBody');
+  const outlierPrompt = document.getElementById('outlierPrompt');
+  outlierPrompt.innerHTML = '';
+
+  if(!/^\d{5}$/.test(zip)){
+    statusLine.textContent = "Enter a valid 5-digit zip code.";
+    return;
+  }
+  statusLine.textContent = "Looking up distances…";
+  verdictBox.innerHTML = '';
+  table.style.display = 'none';
+
+  let clientCoord, officeCoord;
+  try{
+    clientCoord = await geocodeZip(zip);
+  }catch(e){
+    statusLine.textContent = `Couldn't find coordinates for ${zip}. Double-check the zip code.`;
+    return;
+  }
+  try{
+    officeCoord = await geocodeZip(officeZip);
+  }catch(e){
+    statusLine.textContent = `Couldn't find coordinates for the office zip (${officeZip}).`;
+    return;
+  }
+
+  const officeDist = milesBetween(clientCoord.lat, clientCoord.lon, officeCoord.lat, officeCoord.lon);
+
+  const rows = [];
+  for(const s of roster){
+    if(!s.zip) continue;
+    let dist = null, place = '';
+    try{
+      const c = await geocodeZip(s.zip);
+      dist = milesBetween(clientCoord.lat, clientCoord.lon, c.lat, c.lon);
+    }catch(e){ dist = null; }
+    const eligible = (dist !== null && dist <= threshold) || (officeDist <= threshold);
+    rows.push({name:s.name, zip:s.zip, dist, officeDist, eligible});
+  }
+
+  // sort by home-zip distance, unknowns last
+  rows.sort((a,b) => (a.dist ?? 9999) - (b.dist ?? 9999));
+
+  tbody.innerHTML = '';
+  rows.forEach(r => {
+    const pct = r.dist !== null ? Math.min(100, (r.dist/threshold)*100) : 0;
+    const over = r.dist !== null && r.dist > threshold;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="name-cell">${r.name}</td>
+      <td>
+        <span class="miles-txt">${r.dist !== null ? r.dist.toFixed(1)+' mi' : '—'}</span>
+        <div class="bar-track"><div class="bar-fill ${over ? 'over' : ''}" style="width:${pct}%;"></div></div>
+      </td>
+      <td>${r.officeDist.toFixed(1)} mi</td>
+      <td><span class="badge ${r.eligible ? 'ok' : 'no'}">${r.eligible ? 'Within range' : 'Too far'}</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+  table.style.display = '';
+  statusLine.textContent = `${zip} — ${clientCoord.place}`;
+
+  const eligibleRows = rows.filter(r => r.eligible);
+  const anyEligible = eligibleRows.length > 0 || officeDist <= threshold;
+
+  if(anyEligible){
+    const best = eligibleRows[0];
+    verdictBox.innerHTML = `
+      <div class="verdict good">
+        <div>
+          <div class="label">Take the referral</div>
+          <div class="detail">${best ? `Best geographic fit: <strong>${best.name}</strong> (${best.dist.toFixed(1)} mi from home zip)` : `No QMHP home zip is close enough, but the office itself is within range (${officeDist.toFixed(1)} mi) — a staff member could see the client from the office.`}</div>
+        </div>
+      </div>
+    `;
+  }else{
+    const minDist = Math.min(...rows.map(r => r.dist ?? Infinity), officeDist);
+    verdictBox.innerHTML = `
+      <div class="verdict bad">
+        <div>
+          <div class="label">Outside the radius</div>
+          <div class="detail">Closest option is ${minDist.toFixed(1)} mi away — over your ${threshold} mi cutoff for every QMHP and the office.</div>
+        </div>
+      </div>
+    `;
+    outlierPrompt.innerHTML = `<button class="warn" id="logOutlierBtn" style="margin-top:12px;">Log ${zip} as an outlier zip</button>`;
+    document.getElementById('logOutlierBtn').addEventListener('click', () => {
+      if(!outliers.find(o => o.zip === zip)){
+        outliers.push({zip, place:clientCoord.place, minDistance:minDist, date:new Date().toLocaleDateString()});
+        saveOutliers();
+        renderOutliers();
+      }
+      outlierPrompt.innerHTML = `<div class="footnote">Logged.</div>`;
+    });
+  }
+
+  // drop a marker for the last-checked client zip
+  if(lastClientMarker) map.removeLayer(lastClientMarker);
+  lastClientMarker = L.circleMarker([clientCoord.lat, clientCoord.lon], {radius:8, color:'#B8503D', fillColor:'#B8503D', fillOpacity:1})
+    .bindTooltip(`Client: ${zip}`).addTo(map);
+  map.panTo([clientCoord.lat, clientCoord.lon]);
+}
+
+document.getElementById('checkBtn').addEventListener('click', checkClientZip);
+document.getElementById('clientZip').addEventListener('keydown', e => { if(e.key === 'Enter') checkClientZip(); });
+
+document.getElementById('addStaffBtn').addEventListener('click', () => {
+  roster.push({name:'', zip:''});
+  renderRoster();
+  const rows = document.querySelectorAll('#rosterList .roster-item');
+  const lastRow = rows[rows.length - 1];
+  if(lastRow){
+    lastRow.scrollIntoView({behavior:'smooth', block:'center'});
+    lastRow.querySelector('input').focus();
+  }
+  document.getElementById('rosterStatus').textContent = 'New blank row added below — fill it in, then click "Save roster".';
+});
+document.getElementById('saveRosterBtn').addEventListener('click', async () => {
+  await saveRoster();
+  await drawStaticPins();
+});
+
+document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
+  officeZip = document.getElementById('officeZip').value.trim() || DEFAULT_OFFICE_ZIP;
+  threshold = parseFloat(document.getElementById('threshold').value) || DEFAULT_THRESHOLD;
+  await saveSettings();
+  await drawStaticPins();
+});
+
+document.getElementById('addManualOutlierBtn').addEventListener('click', async () => {
+  const zip = document.getElementById('manualOutlierZip').value.trim();
+  if(!/^\d{5}$/.test(zip)) return;
+  if(!outliers.find(o => o.zip === zip)){
+    let place = '';
+    try{ const c = await geocodeZip(zip); place = c.place; }catch(e){}
+    outliers.push({zip, place, minDistance:threshold, date:new Date().toLocaleDateString()});
+    saveOutliers();
+    renderOutliers();
+  }
+  document.getElementById('manualOutlierZip').value = '';
+});
+
+loadState();
+</script>
+</body>
+</html>
